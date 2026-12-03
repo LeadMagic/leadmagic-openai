@@ -18,7 +18,7 @@ Support: [LeadMagic Support](https://leadmagic.io/docs/v1/support) · [Privacy](
 
 The validator requires the public author name and developer name to be exactly **LeadMagic Corporation**. It checks the stable plugin identity, listing limits, review tool names, and one hosted HTTPS MCP without embedded credentials, headers, or an authentication override. It rejects app references, lifecycle hooks, unsafe paths, symlinked package files, and obsolete paid-run instructions. This package uses noninterlaced PNG images, decoded with pinned `pngjs` after checking file size and dimensions. Declared screenshots must be distinct PNG assets, one per starter prompt, each 706 pixels wide and 400–860 pixels tall, at most 5 MiB.
 
-The upload ZIP contains only the plugin manifest, MCP connection metadata, declared images, and the Tables skill. Packaging creates a fresh archive, so previous ZIP contents cannot survive. Registry metadata, build tools, repository files, and undeclared assets are excluded. Write the ZIP outside this repository. Keep reviewer credentials and sign-in instructions in the secure OpenAI review form; OpenAI rejects them in ZIP metadata.
+The upload ZIP contains only the plugin manifest, MCP connection metadata, declared images, and the Tables skill. Packaging creates a fresh archive, so previous ZIP contents cannot survive. Registry metadata, build tools, repository files, and undeclared assets are excluded. Write the ZIP outside this repository.
 
 To check review tool names against a saved MCP `tools/list` response or catalog:
 
@@ -28,15 +28,9 @@ npm run validate -- --tools=/absolute/path/tools-list.json
 
 A local catalog verifies tool names only. It is not a fresh authenticated production scan.
 
-## Submit an update
+## Directory package references
 
-Use the existing LeadMagic entry in the OpenAI submission portal and the **With MCP** flow. Preserve the package identity and existing authentication configuration, verify domain ownership, and scan the production endpoint. Screenshots require custom UI reported by that scan.
-
-Run all five positive and three negative review cases using the review account and provide an accessible demo recording that demonstrates the current package. Local validation does not verify live tool behavior or complete directory review.
-
-The demo recording is managed in the existing submission's **Review information → Supporting content** field. Set it to the [current review recording](https://lm-mcp-carousel-host.leadmagic.sh/openai-review/leadmagic-1.0.3-2026-10-13.mp4) and save the details. The manifest deliberately omits `review.demo_recording_url` so the dashboard value remains editable and can be verified before submission. Keep this public HTTPS recording accessible without sign-in, including byte-range requests from automated clients.
-
-Package rules: [OpenAI submission guide](https://developers.openai.com/apps-sdk/deploy/submission) · [Submission errors](https://developers.openai.com/apps-sdk/deploy/submission-errors) · [Plugin guidelines](https://developers.openai.com/apps-sdk/plugin-guidelines).
+[OpenAI submission guide](https://developers.openai.com/apps-sdk/deploy/submission) · [Submission errors](https://developers.openai.com/apps-sdk/deploy/submission-errors) · [Plugin guidelines](https://developers.openai.com/apps-sdk/plugin-guidelines).
 
 ## Official MCP Registry
 
