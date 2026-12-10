@@ -93,6 +93,25 @@ test("authored JavaScript and credential headers fail validation", () => {
   assert.ok(errors.some(error => error.includes("credential headers")));
 });
 
+test("ChatGPT requests both base scopes using its registered public client", () => {
+  const directory = fixture();
+  const filename = path.join(directory, "mcp.json");
+  const manifest = JSON.parse(readFileSync(filename, "utf8"));
+  const auth = manifest.mcpServers.leadmagic.extensions["com.openai"].auth;
+  assert.deepEqual([...auth.baseScopes].sort(), ["mcp_all", "user:org:read"]);
+  function rejected(overrides: JsonRecord, message: string): void {
+    manifest.mcpServers.leadmagic.extensions["com.openai"].auth = { ...auth, ...overrides };
+    writeFileSync(filename, JSON.stringify(manifest));
+    assert.ok(validatePackage(directory).some(error => error.includes(message)), message);
+  }
+  rejected({ baseScopes: ["mcp_all"] }, "baseScopes");
+  rejected({ baseScopes: ["mcp_all", "user:org:read", "email"] }, "baseScopes");
+  rejected({ client: { ...auth.client, clientId: "a-different-registration" } }, "registered public ChatGPT client");
+  rejected({ client: { ...auth.client, tokenEndpointAuthMethod: "client_secret_basic" } }, "registered public ChatGPT client");
+  rejected({ tokenUrl: "https://example.com/token" }, "LeadMagic Clerk OAuth endpoints");
+  rejected({ defaultScopes: [] }, "unsupported field defaultScopes");
+});
+
 test("assets cannot link outside the public package", () => {
   const directory = fixture();
   const external = path.join(path.dirname(directory), `${path.basename(directory)}-private.png`);
@@ -128,7 +147,7 @@ test("only one public MCP and no lifecycle hooks or app references are accepted"
   const errors = validatePackage(directory);
   assert.ok(errors.some(error => error.includes("unsupported field hooks")));
   assert.ok(errors.some(error => error.includes("exactly one MCP")));
-  assert.ok(errors.some(error => error.includes("auth override")));
+  assert.ok(errors.some(error => error.includes("LeadMagic Clerk OAuth endpoints")));
   assert.ok(errors.some(error => error.includes("embedded credentials")));
 });
 
