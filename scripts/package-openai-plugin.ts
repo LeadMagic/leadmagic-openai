@@ -16,6 +16,9 @@ const reviewedTools = new Set([
   "add_sheet_rows", "add_sheet_columns", "set_sheet_cells", "run_sheet_column", "list_sheet_runs", "get_sheet_run", "list_sheet_run_rows",
   "list_cloud_connections", "list_cloud_crm_objects", "list_cloud_crm_fields", "list_cloud_crm_filters", "import_cloud_crm",
 ]);
+// Public identifier for the registered ChatGPT OAuth client, also visible on its consent URL.
+const chatGptClientId = "HzuFO1yXbLaOPH4n";
+const requiredBaseScopes = ["mcp_all", "user:org:read"];
 const maxImageBytes = 5 * 1024 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -38,6 +41,30 @@ function containsCredentials(value: unknown): boolean {
 
 function onlyKeys(value: Record<string, unknown>, allowed: readonly string[], label: string, errors: string[]): void {
   for (const key of Object.keys(value)) if (!allowed.includes(key)) errors.push(`${label} contains unsupported field ${key}`);
+}
+
+function validateMcpOAuth(extensions: unknown, errors: string[]): void {
+  const providers = record(extensions);
+  onlyKeys(providers, ["com.openai"], "MCP extensions", errors);
+  const openai = record(providers["com.openai"]);
+  onlyKeys(openai, ["auth"], "OpenAI MCP extension", errors);
+  const auth = record(openai.auth);
+  onlyKeys(auth, ["type", "authorizationUrl", "tokenUrl", "client", "baseScopes"], "MCP auth", errors);
+  if (auth.type !== "oauth" ||
+      auth.authorizationUrl !== "https://clerk.leadmagic.io/oauth/authorize" ||
+      auth.tokenUrl !== "https://clerk.leadmagic.io/oauth/token") {
+    errors.push("MCP auth must use the LeadMagic Clerk OAuth endpoints");
+  }
+  const client = record(auth.client);
+  onlyKeys(client, ["mode", "clientId", "tokenEndpointAuthMethod"], "MCP OAuth client", errors);
+  if (client.mode !== "provided" || client.clientId !== chatGptClientId || client.tokenEndpointAuthMethod !== "none") {
+    errors.push("MCP OAuth must use the registered public ChatGPT client");
+  }
+  const scopes = auth.baseScopes;
+  if (!Array.isArray(scopes) || scopes.length !== requiredBaseScopes.length ||
+      !requiredBaseScopes.every(scope => scopes.includes(scope))) {
+    errors.push("MCP OAuth baseScopes must include exactly mcp_all and user:org:read");
+  }
 }
 
 function textField(value: unknown, label: string, limit: number, errors: string[], multiline = false): void {
@@ -229,10 +256,10 @@ export function validatePackage(directory: string, toolNames?: ReadonlySet<strin
 
   for (const [name, value] of Object.entries(servers)) {
     const server = record(value);
-    onlyKeys(server, ["type", "url"], `MCP server ${name}`, errors);
+    onlyKeys(server, ["type", "url", "extensions"], `MCP server ${name}`, errors);
     httpsUrl(server.url, `MCP server ${name} URL`, errors);
     if (server.type !== "streamable-http" || server.url !== "https://mcp.leadmagic.io/mcp") errors.push(`${name} must use the public Streamable HTTP MCP endpoint`);
-    if (record(record(server.extensions)["com.openai"]).auth !== undefined) errors.push(`${name} must preserve the existing portal authentication without an auth override`);
+    validateMcpOAuth(server.extensions, errors);
     if (server.headers !== undefined) errors.push(`${name} must not contain credential headers`);
   }
   if (openai.onboardingSkill !== undefined && openai.onboardingSkill !== "./skills/leadmagic-tables/SKILL.md") errors.push("onboarding must reference the bundled LeadMagic skill");

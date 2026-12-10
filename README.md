@@ -6,7 +6,7 @@ LeadMagic supports B2B account research, contact enrichment, table inspection an
 
 ## Connect your account
 
-In ChatGPT, install LeadMagic from the plugin directory and complete LeadMagic sign-in in your browser. In Codex, add the hosted MCP server and authenticate from your client. After connecting, ask for your LeadMagic credit balance to verify access without using credits. [ChatGPT setup](https://leadmagic.io/docs/mcp/setup#chatgpt) · [Codex setup](https://leadmagic.io/docs/mcp/setup#codex-openai)
+In ChatGPT, install LeadMagic from the plugin directory and sign in with LeadMagic, and choose the workspace you want to use. In Codex, add the hosted MCP server and authenticate from your client. After connecting, ask for your LeadMagic credit balance to verify access without using credits. [ChatGPT setup](https://leadmagic.io/docs/mcp/setup#chatgpt) · [Codex setup](https://leadmagic.io/docs/mcp/setup#codex-openai)
 
 ## Build
 
@@ -18,9 +18,9 @@ npm run validate
 npm run package -- --out=/tmp/leadmagic-openai-plugin.zip
 ```
 
-The validator requires the public author name and developer name to be exactly **LeadMagic Corporation**. It checks the stable plugin identity, listing limits, review tool names, and one hosted HTTPS MCP without embedded credentials, headers, or an authentication override. It rejects app references, lifecycle hooks, unsafe paths, symlinked package files, and obsolete paid-run instructions. This package uses noninterlaced PNG images, decoded with pinned `pngjs` after checking file size and dimensions. Declared screenshots must be distinct PNG assets, one per starter prompt, each 706 pixels wide and 400–860 pixels tall, at most 5 MiB.
+The validator requires the public author name and developer name to be exactly **LeadMagic Corporation**. It checks the stable plugin identity, listing limits, review tool names, and one hosted HTTPS MCP with the regular ChatGPT public OAuth client, LeadMagic’s Clerk endpoints, and the required `mcp_all` and `user:org:read` base scopes. It rejects embedded credentials and custom headers. It rejects app references, lifecycle hooks, unsafe paths, symlinked package files, and obsolete paid-run instructions. This package uses noninterlaced PNG images, decoded with pinned `pngjs` after checking file size and dimensions. Declared screenshots must be distinct PNG assets, one per starter prompt, each 706 pixels wide and 400–860 pixels tall, at most 5 MiB.
 
-The upload ZIP contains only the plugin manifest, MCP connection metadata, declared images, and the Tables skill. Packaging creates a fresh archive, so previous ZIP contents cannot survive. Registry metadata, build tools, repository files, and undeclared assets are excluded. Write the ZIP outside this repository.
+The upload ZIP contains only the plugin manifest, MCP connection metadata, declared images, and the Tables skill. Packaging creates a fresh archive, so previous ZIP contents cannot survive. Registry metadata, build tools, repository files, and undeclared assets are excluded. Write the ZIP outside this repository. Upload an update to the existing plugin and verify the saved OAuth client and both base scopes under **MCPs**. Before publication, confirm that connecting from ChatGPT offers workspace selection and that the free credit balance check succeeds.
 
 To check review tool names against a saved MCP `tools/list` response or catalog:
 
