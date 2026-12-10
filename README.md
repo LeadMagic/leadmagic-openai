@@ -1,5 +1,7 @@
 # LeadMagic for ChatGPT
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-leadmagic-leadmagic-openai-087f3246/badge.svg)](https://www.tensorblock.co/mcp/servers/github-leadmagic-leadmagic-openai-087f3246)
+
 The public LeadMagic package for ChatGPT and Codex, published by **LeadMagic Corporation**. It contains directory metadata, the hosted MCP connection at `https://mcp.leadmagic.io/mcp`, declared listing images, and the LeadMagic Tables skill.
 
 LeadMagic supports B2B account research, contact enrichment, table inspection and scoped cleanup, and connected CRM inspection. Available tools depend on the connected workspace's permissions. Paid table runs require a scope and credit quote followed by human approval. Outbound CRM and sequencer delivery is handled in the LeadMagic app.
