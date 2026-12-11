@@ -9,9 +9,14 @@ Use the connected LeadMagic MCP server for structured B2B data and workspace act
 
 ## Account and contact research
 
-- Use `account_intel` for a company briefing, `research_account` for a lighter snapshot, and `enrich_company` for firmographics. Prefer a known company domain over an ambiguous company name.
-- Use `enrich_contact` for a contact dossier and `find_decision_makers` for leadership. To find who holds one role or title at a company, call `find_people_by_role` first (2 credits if found, free on a miss); if it finds no one, report the miss rather than answering from people search. In a table, use the `role_finder` column for the same ask. Search returns discovery records; request email or mobile enrichment only when the user asks for that channel.
-- `check_credit_balance` identifies the connected account/workspace and available credits. Use the free `preview_cost` before paid research or batches, and keep the scope within the user's request. A request for a cost estimate never authorizes the paid tool. Missing, unavailable, failed, and not-found results are different; preserve them.
+- Use `account_intel` for a company briefing, `research_account` for a lighter snapshot, and `enrich_company` for firmographics. Pair with `find_company_funding`, `get_company_hiring_signals`, `find_jobs`, `search_companies`, and `find_lookalike_companies` when researching accounts or market segments. Prefer a known company domain over an ambiguous company name.
+- Use `enrich_contact` for a contact dossier, `find_work_email` / `validate_work_email` for verified work email lookup or validation, `b2b_profile_to_work_email` for profile resolution, `detect_job_change` for employment checks, and `find_decision_makers` for leadership. To find who holds one role or title at a company, call `find_people_by_role` first (2 credits if found, free on a miss); if it finds no one, report the miss rather than answering from people search. In a table, use the `role_finder` column for the same ask. Search returns discovery records; request email or mobile enrichment only when the user asks for that channel.
+- `check_credit_balance` identifies the connected account, default workspace, any `granted_workspaces`, and available credits for free. If the user grants multiple workspaces, pass the explicit `workspace` organization ID when targeting a non-default workspace. Use the free `preview_cost` before paid research or batches, and keep the scope within the user's request. A request for a cost estimate never authorizes the paid tool. Missing, unavailable, failed, and not-found results are different; preserve them.
+
+## Bulk lists and CSV attachments
+
+- For more than 5 rows, use bulk enrichment or a LeadMagic Table rather than single-row tool loops.
+- When the user attaches a CSV file in chat, call `process_attached_csv` once (do not follow it with manual mapping or submit calls). For inline rows, raw CSV text, or a file URL, call `submit_detected_bulk_job` (which returns a quote and confirmation token before running), then poll `get_bulk_job_status` and read output with `get_bulk_job_rows`.
 
 ## Inspect and clean a table
 

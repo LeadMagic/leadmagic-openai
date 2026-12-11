@@ -1,8 +1,8 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "app-69eb2710b3748191b3eac40b5218144c",
-  "version": "1.0.6",
-  "description": "Research B2B accounts, find contacts, and review LeadMagic tables and CRM connections.",
+  "version": "1.0.7",
+  "description": "Research B2B accounts, find verified contacts, run bulk enrichment, and organize LeadMagic Tables and CRM connections.",
   "author": {
     "name": "LeadMagic Corporation",
     "email": "support@leadmagic.io",
@@ -26,16 +26,20 @@
         "developerName": "LeadMagic Corporation",
         "category": "Business & Operations",
         "capabilities": [
-          "Research and enrich company accounts",
-          "Find and validate B2B contacts",
-          "Inspect connected CRM integrations",
-          "Build and review GTM tables",
-          "Clean and enrich table rows"
+          "Research and enrich company accounts, funding, and hiring signals",
+          "Find and validate verified B2B work emails and mobile numbers",
+          "Discover decision-makers and role holders at target companies",
+          "Run bulk enrichment on uploaded CSVs and contact lists",
+          "Build, inspect, clean, and enrich LeadMagic GTM tables",
+          "Inspect connected CRM integrations and import records",
+          "Preview credit costs and check workspace balances for free"
         ],
         "websiteURL": "https://leadmagic.io",
         "supportURL": "https://leadmagic.io/docs/v1/support",
         "privacyPolicyURL": "https://leadmagic.io/legal/privacy",
         "termsOfServiceURL": "https://leadmagic.io/legal/terms",
+        "brandColor": "#7c3aed",
+        "brandColorDark": "#a78bfa",
         "defaultPrompt": [
           "Research and enrich the company account at gong.io.",
           "Review my GTM table for missing or duplicate company data.",
@@ -101,8 +105,9 @@
         "commerce": false,
         "commerce_description": "LeadMagic provides business data and workspace tools. This plugin does not sell products or process payments."
       },
+      "onboardingSkill": "./skills/leadmagic-tables/SKILL.md",
       "publication": {
-        "release_notes": "LeadMagic now asks you to select a workspace when you connect in ChatGPT. After connecting, ask for your LeadMagic credit balance to check access for free."
+        "release_notes": "Added native onboarding skill guidance for account research, contact enrichment, bulk CSVs, multi-workspace selection, and LeadMagic Tables, plus brand colors and expanded capability descriptions."
       }
     }
   }
