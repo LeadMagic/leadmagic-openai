@@ -16,9 +16,6 @@ const reviewedTools = new Set([
   "add_sheet_rows", "add_sheet_columns", "set_sheet_cells", "run_sheet_column", "list_sheet_runs", "get_sheet_run", "list_sheet_run_rows",
   "list_cloud_connections", "list_cloud_crm_objects", "list_cloud_crm_fields", "list_cloud_crm_filters", "import_cloud_crm",
 ]);
-// Public identifier for the registered ChatGPT OAuth client, also visible on its consent URL.
-const chatGptClientId = "HzuFO1yXbLaOPH4n";
-const requiredBaseScopes = ["mcp_all", "user:org:read"];
 const maxImageBytes = 5 * 1024 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -41,30 +38,6 @@ function containsCredentials(value: unknown): boolean {
 
 function onlyKeys(value: Record<string, unknown>, allowed: readonly string[], label: string, errors: string[]): void {
   for (const key of Object.keys(value)) if (!allowed.includes(key)) errors.push(`${label} contains unsupported field ${key}`);
-}
-
-function validateMcpOAuth(extensions: unknown, errors: string[]): void {
-  const providers = record(extensions);
-  onlyKeys(providers, ["com.openai"], "MCP extensions", errors);
-  const openai = record(providers["com.openai"]);
-  onlyKeys(openai, ["auth"], "OpenAI MCP extension", errors);
-  const auth = record(openai.auth);
-  onlyKeys(auth, ["type", "authorizationUrl", "tokenUrl", "client", "baseScopes"], "MCP auth", errors);
-  if (auth.type !== "oauth" ||
-      auth.authorizationUrl !== "https://clerk.leadmagic.io/oauth/authorize" ||
-      auth.tokenUrl !== "https://clerk.leadmagic.io/oauth/token") {
-    errors.push("MCP auth must use the LeadMagic Clerk OAuth endpoints");
-  }
-  const client = record(auth.client);
-  onlyKeys(client, ["mode", "clientId", "tokenEndpointAuthMethod"], "MCP OAuth client", errors);
-  if (client.mode !== "provided" || client.clientId !== chatGptClientId || client.tokenEndpointAuthMethod !== "none") {
-    errors.push("MCP OAuth must use the registered public ChatGPT client");
-  }
-  const scopes = auth.baseScopes;
-  if (!Array.isArray(scopes) || scopes.length !== requiredBaseScopes.length ||
-      !requiredBaseScopes.every(scope => scopes.includes(scope))) {
-    errors.push("MCP OAuth baseScopes must include exactly mcp_all and user:org:read");
-  }
 }
 
 function textField(value: unknown, label: string, limit: number, errors: string[], multiline = false): void {
@@ -127,7 +100,7 @@ function pngDimensions(data: Buffer): { width: number; height: number } | undefi
   } catch { return; }
 }
 
-function validateImage(directory: string, value: unknown, label: string, errors: string[], screenshot = false): void {
+function validateImage(directory: string, value: unknown, label: string, errors: string[]): void {
   if (typeof value !== "string" || !value.startsWith("./")) { errors.push(`${label} must use a ./-prefixed asset path`); return; }
   const relative = value.slice(2);
   if (!safeFile(directory, relative, errors)) return;
@@ -135,15 +108,13 @@ function validateImage(directory: string, value: unknown, label: string, errors:
   const data = readFileSync(path.join(directory, relative));
   const dimensions = pngDimensions(data);
   if (!dimensions || !/\.png$/i.test(relative)) { errors.push(`${label} must contain a valid PNG image with a .png extension`); return; }
-  if (screenshot) {
-    if (dimensions.width !== 706 || dimensions.height < 400 || dimensions.height > 860) errors.push(`${label} must be 706 pixels wide and 400-860 pixels tall`);
-  } else if (dimensions.width !== dimensions.height || dimensions.width < 48 || dimensions.width > 4096) errors.push(`${label} must be square and between 48 and 4096 pixels`);
+  if (dimensions.width !== dimensions.height || dimensions.width < 48 || dimensions.width > 4096) errors.push(`${label} must be square and between 48 and 4096 pixels`);
 }
 
 function packageFiles(directory: string): string[] {
   const ui = record(record(record(readJson(directory, "plugin.json")).extensions)["com.openai"]);
   const listing = record(ui.interface);
-  const images = [listing.logo, listing.composerIcon, listing.logoDark, listing.composerIconDark, ...(Array.isArray(listing.screenshots) ? listing.screenshots : [])];
+  const images = [listing.logo, listing.composerIcon, listing.logoDark, listing.composerIconDark];
   return [...new Set([...basePackageFiles, ...images.filter((value): value is string => typeof value === "string").map(value => value.slice(2))])].sort();
 }
 
@@ -180,7 +151,7 @@ export function validatePackage(directory: string, toolNames?: ReadonlySet<strin
   onlyKeys(manifest, ["$schema", "name", "version", "description", "author", "homepage", "repository", "license", "keywords", "extensions"], "plugin.json", errors);
   onlyKeys(record(manifest.extensions), ["com.openai"], "plugin extensions", errors);
   onlyKeys(openai, ["interface", "review", "publication", "onboardingSkill"], "OpenAI extension", errors);
-  onlyKeys(ui, ["displayName", "shortDescription", "longDescription", "developerName", "category", "capabilities", "websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL", "defaultPrompt", "brandColor", "brandColorDark", "composerIcon", "composerIconDark", "logo", "logoDark", "screenshots"], "listing interface", errors);
+  onlyKeys(ui, ["displayName", "shortDescription", "longDescription", "developerName", "category", "capabilities", "websiteURL", "supportURL", "privacyPolicyURL", "termsOfServiceURL", "defaultPrompt", "brandColor", "brandColorDark", "composerIcon", "composerIconDark", "logo", "logoDark"], "listing interface", errors);
   onlyKeys(review, ["test_cases", "demo_recording_url", "commerce", "commerce_description"], "review metadata", errors);
   onlyKeys(cases, ["positive", "negative"], "review test cases", errors);
   onlyKeys(record(openai.publication), ["release_notes", "countries", "translations"], "publication metadata", errors);
@@ -246,21 +217,14 @@ export function validatePackage(directory: string, toolNames?: ReadonlySet<strin
 
   for (const field of ["composerIcon", "logo"]) validateImage(directory, ui[field], field, errors);
   for (const field of ["composerIconDark", "logoDark"]) if (ui[field] !== undefined) validateImage(directory, ui[field], field, errors);
-  if (ui.screenshots !== undefined) {
-    if (!Array.isArray(ui.screenshots) || !ui.screenshots.length || !Array.isArray(prompts) || ui.screenshots.length !== prompts.length) errors.push("screenshots must contain one image per starter prompt");
-    else {
-      if (new Set(ui.screenshots).size !== ui.screenshots.length) errors.push("starter screenshots must be distinct");
-      ui.screenshots.forEach((value, index) => validateImage(directory, value, `screenshot ${index + 1}`, errors, true));
-    }
-  }
 
   for (const [name, value] of Object.entries(servers)) {
     const server = record(value);
-    onlyKeys(server, ["type", "url", "extensions"], `MCP server ${name}`, errors);
+    onlyKeys(server, ["type", "url"], `MCP server ${name}`, errors);
     httpsUrl(server.url, `MCP server ${name} URL`, errors);
     if (server.type !== "streamable-http" || server.url !== "https://mcp.leadmagic.io/mcp") errors.push(`${name} must use the public Streamable HTTP MCP endpoint`);
-    validateMcpOAuth(server.extensions, errors);
     if (server.headers !== undefined) errors.push(`${name} must not contain credential headers`);
+    if (server.extensions !== undefined) errors.push(`${name} must not include an auth override; edit authentication in the OpenAI portal`);
   }
   if (openai.onboardingSkill !== undefined && openai.onboardingSkill !== "./skills/leadmagic-tables/SKILL.md") errors.push("onboarding must reference the bundled LeadMagic skill");
   if (review.demo_recording_url !== undefined) httpsUrl(review.demo_recording_url, "demo recording URL", errors);

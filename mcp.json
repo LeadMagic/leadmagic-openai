@@ -3,25 +3,7 @@
   "mcpServers": {
     "leadmagic": {
       "type": "streamable-http",
-      "url": "https://mcp.leadmagic.io/mcp",
-      "extensions": {
-        "com.openai": {
-          "auth": {
-            "type": "oauth",
-            "authorizationUrl": "https://clerk.leadmagic.io/oauth/authorize",
-            "tokenUrl": "https://clerk.leadmagic.io/oauth/token",
-            "client": {
-              "mode": "provided",
-              "clientId": "HzuFO1yXbLaOPH4n",
-              "tokenEndpointAuthMethod": "none"
-            },
-            "baseScopes": [
-              "mcp_all",
-              "user:org:read"
-            ]
-          }
-        }
-      }
+      "url": "https://mcp.leadmagic.io/mcp"
     }
   }
 }
