@@ -46,12 +46,7 @@
           "Show my connected CRM integrations."
         ],
         "composerIcon": "./chatgpt-composer-icon.png",
-        "logo": "./icon.png",
-        "screenshots": [
-          "./screenshots/01-gong-account-research-upload-2026-10-27.png",
-          "./screenshots/02-gtm-table-quality-upload-2026-10-27.png",
-          "./screenshots/03-crm-integrations-upload-2026-10-27.png"
-        ]
+        "logo": "./icon.png"
       },
       "review": {
         "test_cases": {

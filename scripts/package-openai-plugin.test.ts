@@ -20,7 +20,7 @@ function editManifest(directory: string, edit: (manifest: JsonRecord) => void): 
 }
 function assets(directory: string): string[] {
   const ui = listing(JSON.parse(readFileSync(path.join(directory, "plugin.json"), "utf8")) as JsonRecord);
-  return [ui.logo, ui.composerIcon, ui.logoDark, ui.composerIconDark, ...(Array.isArray(ui.screenshots) ? ui.screenshots : [])]
+  return [ui.logo, ui.composerIcon, ui.logoDark, ui.composerIconDark]
     .filter((value): value is string => typeof value === "string").map(value => value.slice(2));
 }
 function fixture(): string {
@@ -47,14 +47,6 @@ function png(width: number, height: number, color = 6): Buffer {
   header.writeUInt32BE(width); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = color;
   const palette = color === 3 ? [chunk("PLTE", Buffer.alloc(0))] : [];
   return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", header), ...palette, chunk("IDAT", deflateSync(Buffer.alloc((width * (color === 3 ? 1 : 4) + 1) * height))), chunk("IEND", Buffer.alloc(0))]);
-}
-
-function addScreenshots(directory: string, width = 706, height = 400): string[] {
-  mkdirSync(path.join(directory, "assets"), { recursive: true });
-  const paths = [1, 2, 3].map(index => `./assets/starter-${index}.png`);
-  for (const filename of paths) writeFileSync(path.join(directory, filename), png(width, height));
-  editManifest(directory, manifest => { listing(manifest).screenshots = paths; });
-  return paths;
 }
 
 test("valid package metadata and a complete supplied review-tool catalog pass", () => {
@@ -93,23 +85,23 @@ test("authored JavaScript and credential headers fail validation", () => {
   assert.ok(errors.some(error => error.includes("credential headers")));
 });
 
-test("ChatGPT requests both base scopes using its registered public client", () => {
+test("mcp.json omits OpenAI auth overrides so portal updates reuse the existing connection", () => {
   const directory = fixture();
   const filename = path.join(directory, "mcp.json");
   const manifest = JSON.parse(readFileSync(filename, "utf8"));
-  const auth = manifest.mcpServers.leadmagic.extensions["com.openai"].auth;
-  assert.deepEqual([...auth.baseScopes].sort(), ["mcp_all", "user:org:read"]);
-  function rejected(overrides: JsonRecord, message: string): void {
-    manifest.mcpServers.leadmagic.extensions["com.openai"].auth = { ...auth, ...overrides };
-    writeFileSync(filename, JSON.stringify(manifest));
-    assert.ok(validatePackage(directory).some(error => error.includes(message)), message);
-  }
-  rejected({ baseScopes: ["mcp_all"] }, "baseScopes");
-  rejected({ baseScopes: ["mcp_all", "user:org:read", "email"] }, "baseScopes");
-  rejected({ client: { ...auth.client, clientId: "a-different-registration" } }, "registered public ChatGPT client");
-  rejected({ client: { ...auth.client, tokenEndpointAuthMethod: "client_secret_basic" } }, "registered public ChatGPT client");
-  rejected({ tokenUrl: "https://example.com/token" }, "LeadMagic Clerk OAuth endpoints");
-  rejected({ defaultScopes: [] }, "unsupported field defaultScopes");
+  assert.equal(manifest.mcpServers.leadmagic.extensions, undefined);
+  manifest.mcpServers.leadmagic.extensions = {
+    "com.openai": {
+      auth: {
+        type: "oauth",
+        authorizationUrl: "https://clerk.leadmagic.io/oauth/authorize",
+        tokenUrl: "https://clerk.leadmagic.io/oauth/token",
+      },
+    },
+  };
+  writeFileSync(filename, JSON.stringify(manifest));
+  const errors = validatePackage(directory);
+  assert.ok(errors.some(error => error.includes("auth override")));
 });
 
 test("assets cannot link outside the public package", () => {
@@ -147,7 +139,7 @@ test("only one public MCP and no lifecycle hooks or app references are accepted"
   const errors = validatePackage(directory);
   assert.ok(errors.some(error => error.includes("unsupported field hooks")));
   assert.ok(errors.some(error => error.includes("exactly one MCP")));
-  assert.ok(errors.some(error => error.includes("LeadMagic Clerk OAuth endpoints")));
+  assert.ok(errors.some(error => error.includes("auth override")));
   assert.ok(errors.some(error => error.includes("embedded credentials")));
 });
 
@@ -174,31 +166,33 @@ test("listing limits, duplicate starter prompts, and unsafe asset paths fail", (
   assert.ok(errors.some(error => error.includes("unsafe package path")));
 });
 
-test("declared starter screenshots are validated and included, unrelated assets excluded", () => {
+test("interface.screenshots is rejected and unrelated assets are excluded from ZIP", () => {
   const directory = fixture();
-  const screenshots = addScreenshots(directory);
   const output = path.join(path.dirname(directory), `${path.basename(directory)}.zip`);
+  mkdirSync(path.join(directory, "assets"), { recursive: true });
   writeFileSync(path.join(directory, "assets/unreferenced.png"), png(706, 400));
   assert.deepEqual(validatePackage(directory), []);
   try {
     createPackage(directory, output);
     const files = spawnSync("unzip", ["-Z1", output], { encoding: "utf8" }).stdout.trim().split("\n");
-    for (const filename of screenshots) assert.ok(files.includes(filename.slice(2)));
     assert.ok(!files.includes("assets/unreferenced.png"));
   } finally { rmSync(output, { force: true }); }
-  editManifest(directory, manifest => { listing(manifest).screenshots = screenshots.slice(0, 2); });
-  assert.ok(validatePackage(directory).some(error => error.includes("one image per starter")));
+  editManifest(directory, manifest => { listing(manifest).screenshots = ["./assets/unreferenced.png"]; });
+  assert.ok(validatePackage(directory).some(error => error.includes("unsupported field screenshots")));
 });
 
-test("screenshot dimensions, size, and extension must meet final submission limits", () => {
+test("listing icon dimensions, size, and extension must meet submission limits", () => {
   const directory = fixture();
-  const screenshots = addScreenshots(directory, 705, 399);
-  assert.ok(validatePackage(directory).some(error => error.includes("706 pixels wide")));
-  writeFileSync(path.join(directory, screenshots[0]!), Buffer.alloc(5 * 1024 * 1024 + 1));
+  mkdirSync(path.join(directory, "assets"), { recursive: true });
+  const nonSquare = "./assets/non-square.png";
+  writeFileSync(path.join(directory, nonSquare), png(705, 399));
+  editManifest(directory, manifest => { listing(manifest).logo = nonSquare; });
+  assert.ok(validatePackage(directory).some(error => error.includes("must be square")));
+  writeFileSync(path.join(directory, nonSquare), Buffer.alloc(5 * 1024 * 1024 + 1));
   assert.ok(validatePackage(directory).some(error => error.includes("exceeds 5 MiB")));
   const wrongExtension = "./assets/wrong.jpg";
-  writeFileSync(path.join(directory, wrongExtension), png(706, 400));
-  editManifest(directory, manifest => { listing(manifest).screenshots = [wrongExtension, ...screenshots.slice(1)]; });
+  writeFileSync(path.join(directory, wrongExtension), png(512, 512));
+  editManifest(directory, manifest => { listing(manifest).logo = wrongExtension; });
   assert.ok(validatePackage(directory).some(error => error.includes("valid PNG image")));
 });
 
