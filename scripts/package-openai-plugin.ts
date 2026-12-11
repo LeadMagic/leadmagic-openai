@@ -301,7 +301,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   let tools: Set<string> | undefined;
   if (options.has("--tools")) {
     const snapshot = JSON.parse(readFileSync(path.resolve(options.get("--tools")!), "utf8")) as unknown;
-    const values = Array.isArray(snapshot) ? snapshot : record(snapshot).tools ?? record(record(snapshot).result).tools;
+    const rawTools = record(snapshot).tools ?? record(record(snapshot).result).tools;
+    const values = Array.isArray(snapshot)
+      ? snapshot
+      : Array.isArray(rawTools)
+        ? rawTools
+        : isRecord(rawTools)
+          ? Object.keys(rawTools)
+          : undefined;
     if (!Array.isArray(values) || !values.length) throw new Error("--tools requires a saved non-empty MCP tools/list response or catalog");
     tools = new Set(values.map(value => typeof value === "string" ? value : record(value).name).filter((value): value is string => typeof value === "string"));
   }
